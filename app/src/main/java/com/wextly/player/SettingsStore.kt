@@ -1,0 +1,58 @@
+package com.wextly.player
+
+import android.content.Context
+
+/** Оформление и настройки интерфейса. Цвета хранятся как ARGB-числа. */
+data class AppSettings(
+    val accent: Int = 0xFF7C5CFF.toInt(),
+    val bgType: String = "color",          // color | image
+    val bgColor: Int = 0xFF14142B.toInt(),
+    val bgImageUri: String? = null,
+    val panelOpacity: Float = 0.9f,
+    val buttonOpacity: Float = 0.08f,
+    val cornerDp: Int = 16,
+    val vizEnabled: Boolean = true,
+    val vizStyle: String = "bars",
+    val vizColor: Int = 0,                 // 0 = цвет акцента
+    val showRemaining: Boolean = false,
+    val sortMode: String = "added",
+)
+
+class SettingsStore(context: Context) {
+    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    fun load(): AppSettings {
+        val d = AppSettings()
+        return AppSettings(
+            accent = prefs.getInt("accent", d.accent),
+            bgType = prefs.getString("bgType", d.bgType) ?: d.bgType,
+            bgColor = prefs.getInt("bgColor", d.bgColor),
+            bgImageUri = prefs.getString("bgImageUri", null),
+            panelOpacity = prefs.getFloat("panelOpacity", d.panelOpacity).coerceIn(0.1f, 1f),
+            buttonOpacity = prefs.getFloat("buttonOpacity", d.buttonOpacity).coerceIn(0f, 0.6f),
+            cornerDp = prefs.getInt("cornerDp", d.cornerDp).coerceIn(0, 36),
+            vizEnabled = prefs.getBoolean("vizEnabled", d.vizEnabled),
+            vizStyle = prefs.getString("vizStyle", d.vizStyle) ?: d.vizStyle,
+            vizColor = prefs.getInt("vizColor", d.vizColor),
+            showRemaining = prefs.getBoolean("showRemaining", d.showRemaining),
+            sortMode = prefs.getString("sortMode", d.sortMode) ?: d.sortMode,
+        )
+    }
+
+    fun save(s: AppSettings) {
+        prefs.edit()
+            .putInt("accent", s.accent)
+            .putString("bgType", s.bgType)
+            .putInt("bgColor", s.bgColor)
+            .putString("bgImageUri", s.bgImageUri)
+            .putFloat("panelOpacity", s.panelOpacity)
+            .putFloat("buttonOpacity", s.buttonOpacity)
+            .putInt("cornerDp", s.cornerDp)
+            .putBoolean("vizEnabled", s.vizEnabled)
+            .putString("vizStyle", s.vizStyle)
+            .putInt("vizColor", s.vizColor)
+            .putBoolean("showRemaining", s.showRemaining)
+            .putString("sortMode", s.sortMode)
+            .apply()
+    }
+}

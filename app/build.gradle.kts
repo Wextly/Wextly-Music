@@ -14,7 +14,13 @@ android {
         targetSdk = 34
         // Номер сборки на GitHub растёт сам, поэтому новые версии ставятся поверх старых
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.1.0"
+        // Для сборки по тегу v0.2.0 версия приложения становится 0.2.0
+        val tagVersion = System.getenv("GITHUB_REF_NAME")
+            ?.removePrefix("v")
+            ?.takeIf { Regex("""\d+(\.\d+)*""").matches(it) }
+        versionName = tagVersion ?: "0.1.0"
+        // Откуда приложение берёт обновления: GitHub сам подставляет «владелец/репозиторий»
+        buildConfigField("String", "UPDATE_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: ""}\"")
     }
 
     signingConfigs {
@@ -50,6 +56,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     lint {
         abortOnError = false
@@ -75,5 +82,11 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-session:$media3")
     implementation("androidx.media3:media3-common:$media3")
+    implementation("androidx.media3:media3-datasource:$media3")
+    implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("com.google.guava:guava:33.3.1-android")
+
+    // Картинки: обложки и анимированный GIF-фон
+    implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("io.coil-kt:coil-gif:2.7.0")
 }

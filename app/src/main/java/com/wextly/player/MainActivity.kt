@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 class MainActivity : ComponentActivity() {
 
     private val viewModel: PlayerViewModel by viewModels()
+    private val updateViewModel: UpdateViewModel by viewModels()
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -30,6 +31,6 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
-        setContent { WextlyApp(viewModel) }
+        setContent { WextlyApp(viewModel, updateViewModel) }
     }
 }
