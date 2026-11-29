@@ -16,12 +16,19 @@ class HttpException(val code: Int) : Exception("HTTP $code")
  */
 object SoundCloudApi {
 
+    // SoundCloud отдаёт полную страницу только «настоящим» браузерам, поэтому представляемся Chrome
     private const val UA =
-        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
     private const val API = "https://api-v2.soundcloud.com"
 
     @Volatile
     private var cachedClientId: String? = null
+
+    /** Ключ, который пользователь ввёл в настройках вручную (если автоматический не получился). */
+    @Volatile
+    var manualClientId: String = ""
+
+    private val CLIENT_ID_REGEX = Regex("client_id[\"']?\\s*[:=]\\s*[\"']([0-9a-zA-Z]{32})[\"']")
 
     fun isSoundCloudUrl(text: String): Boolean {
         val t = text.trim().lowercase()
@@ -41,6 +48,7 @@ object SoundCloudApi {
         connection.readTimeout = 20_000
         connection.setRequestProperty("User-Agent", UA)
         connection.setRequestProperty("Accept", "application/json, text/html, */*")
+        connection.setRequestProperty("Accept-Language", "en-US,en;q=0.9")
         try {
             val code = connection.responseCode
             if (code !in 200..299) throw HttpException(code)
@@ -52,27 +60,47 @@ object SoundCloudApi {
 
     /** Ключ доступа, который сайт SoundCloud выдаёт всем посетителям (достаётся из его скриптов). */
     private fun clientId(forceRefresh: Boolean = false): String {
+        if (manualClientId.isNotBlank()) return manualClientId.trim()
         val cached = cachedClientId
         if (cached != null && !forceRefresh) return cached
+
         val html = httpGet("https://soundcloud.com/")
-        val scripts = Regex("<script[^>]+src=\"(https://[^\"]+\\.js)\"")
+
+        // Ключ может лежать прямо в странице
+        CLIENT_ID_REGEX.find(html)?.let {
+            cachedClientId = it.groupValues[1]
+            return it.groupValues[1]
+        }
+
+        val all = Regex("<script[^>]+src=\"([^\"]+)\"")
             .findAll(html)
             .map { it.groupValues[1] }
+            .map { if (it.startsWith("//")) "https:$it" else it }
+            .filter { it.startsWith("http") }
             .toList()
-            .asReversed()
-        for (src in scripts) {
+        val own = all.filter { it.contains("sndcdn.com") }
+        // Сначала скрипты самого SoundCloud (с конца), потом все остальные
+        val scripts = (own.asReversed() + all.filter { it !in own }.asReversed()).distinct()
+
+        var loaded = 0
+        for (src in scripts.take(15)) {
             val js = try {
                 httpGet(src)
             } catch (e: Exception) {
                 continue
             }
-            val match = Regex("client_id\\s*:\\s*\"([0-9a-zA-Z]{32})\"").find(js)
+            loaded++
+            val match = CLIENT_ID_REGEX.find(js)
             if (match != null) {
                 cachedClientId = match.groupValues[1]
                 return match.groupValues[1]
             }
         }
-        throw IllegalStateException("Не удалось получить доступ к SoundCloud")
+        throw IllegalStateException(
+            "Не удалось получить доступ к SoundCloud (страница ${html.length} зн., " +
+                "скриптов ${scripts.size}, загружено $loaded). " +
+                "Можно ввести ключ вручную в Настройки → SoundCloud."
+        )
     }
 
     private fun <T> withClient(block: (String) -> T): T {

@@ -16,6 +16,7 @@ data class AppSettings(
     val vizColor: Int = 0,                 // 0 = цвет акцента
     val showRemaining: Boolean = false,
     val sortMode: String = "added",
+    val scClientId: String = "",         // ключ SoundCloud, введённый вручную
 )
 
 class SettingsStore(context: Context) {
@@ -36,6 +37,7 @@ class SettingsStore(context: Context) {
             vizColor = prefs.getInt("vizColor", d.vizColor),
             showRemaining = prefs.getBoolean("showRemaining", d.showRemaining),
             sortMode = prefs.getString("sortMode", d.sortMode) ?: d.sortMode,
+            scClientId = prefs.getString("scClientId", "") ?: "",
         )
     }
 
@@ -53,6 +55,7 @@ class SettingsStore(context: Context) {
             .putInt("vizColor", s.vizColor)
             .putBoolean("showRemaining", s.showRemaining)
             .putString("sortMode", s.sortMode)
+            .putString("scClientId", s.scClientId)
             .apply()
     }
 }

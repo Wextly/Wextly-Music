@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -315,6 +316,27 @@ fun SettingsScreen(vm: PlayerViewModel, updates: UpdateViewModel) {
                     "устройство не переносятся.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.6f),
+            )
+        }
+
+        Panel(Modifier.fillMaxWidth()) {
+            SectionTitle("SoundCloud")
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Обычно ничего вводить не нужно: ключ доступа приложение получает само. Если поиск " +
+                    "пишет «Не удалось получить доступ», вставь сюда ключ client_id: на компьютере открой " +
+                    "soundcloud.com, нажми F12, вкладка Network, в фильтре впиши api-v2, обнови страницу, " +
+                    "открой любой запрос и скопируй значение после client_id= (32 символа).",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.6f),
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = settings.scClientId,
+                onValueChange = { v -> vm.updateSettings { it.copy(scClientId = v.trim()) } },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("client_id (необязательно)") },
             )
         }
 

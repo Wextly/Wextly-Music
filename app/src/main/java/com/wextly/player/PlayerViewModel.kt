@@ -138,6 +138,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        SoundCloudApi.manualClientId = _settings.value.scClientId
         // Подключаемся к службе воспроизведения (она сама запустится)
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
         val future = MediaController.Builder(app, token).buildAsync()
@@ -619,6 +620,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val next = transform(_settings.value)
         _settings.value = next
         settingsStore.save(next)
+        SoundCloudApi.manualClientId = next.scClientId
     }
 
     fun setBackgroundImage(uri: Uri) {

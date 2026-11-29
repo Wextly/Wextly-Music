@@ -113,6 +113,7 @@ fun WextlyApp(vm: PlayerViewModel, updates: UpdateViewModel) {
 
                 Scaffold(
                     containerColor = Color.Transparent,
+                    contentColor = Color.White,
                     bottomBar = {
                         Column {
                             if (tab != 0 && ui.hasMedia) {
