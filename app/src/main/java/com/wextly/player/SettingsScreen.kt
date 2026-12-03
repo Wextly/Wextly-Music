@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FileDownload
@@ -71,10 +72,7 @@ private fun UpdateCard(updates: UpdateViewModel) {
         Text("Установлена версия ${BuildConfig.VERSION_NAME}", color = dim)
         Spacer(Modifier.height(8.dp))
         when (val s = state) {
-            UpdateState.NotConfigured -> Text(
-                "Проверка обновлений работает в сборках, которые сделаны на GitHub.",
-                color = dim,
-            )
+            UpdateState.NotConfigured -> Text("Недоступно в этой сборке", color = dim)
             UpdateState.Idle -> Button(onClick = { updates.check() }) { Text("Проверить обновления") }
             UpdateState.Checking -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -109,12 +107,6 @@ private fun UpdateCard(updates: UpdateViewModel) {
             }
             is UpdateState.ReadyToInstall -> {
                 Text("Версия ${s.version} скачана.", color = accent)
-                Text(
-                    "Если окно установки не открылось, разреши установку из этого приложения " +
-                        "в настройках и нажми кнопку ещё раз.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = dim,
-                )
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = { updates.install() }) { Text("Установить") }
             }
@@ -210,7 +202,7 @@ fun SettingsScreen(vm: PlayerViewModel, updates: UpdateViewModel) {
             )
             Spacer(Modifier.height(10.dp))
             LabeledSlider(
-                "Заливка кнопок (0% = только контур)",
+                "Заливка кнопок",
                 settings.buttonOpacity, 0f..0.6f,
                 "${(settings.buttonOpacity * 100).toInt()}%",
             ) { v -> vm.updateSettings { it.copy(buttonOpacity = v) } }
@@ -252,11 +244,6 @@ fun SettingsScreen(vm: PlayerViewModel, updates: UpdateViewModel) {
                     onCheckedChange = { on -> vm.updateSettings { it.copy(vizEnabled = on) } },
                 )
             }
-            Text(
-                "Анимация под музыку на экране плеера (не настоящий спектр звука).",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.6f),
-            )
             Spacer(Modifier.height(8.dp))
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
@@ -310,48 +297,22 @@ fun SettingsScreen(vm: PlayerViewModel, updates: UpdateViewModel) {
                     icon = Icons.Filled.FileDownload,
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "В экспорт попадают плейлисты и треки SoundCloud. Файлы с телефона на другое " +
-                    "устройство не переносятся.",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.6f),
-            )
         }
 
         Panel(Modifier.fillMaxWidth()) {
             SectionTitle("SoundCloud")
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Обычно ничего вводить не нужно: ключ доступа приложение получает само. Если поиск " +
-                    "пишет «Не удалось получить доступ», вставь сюда ключ client_id: на компьютере открой " +
-                    "soundcloud.com, нажми F12, вкладка Network, в фильтре впиши api-v2, обнови страницу, " +
-                    "открой любой запрос и скопируй значение после client_id= (32 символа).",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.6f),
-            )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = settings.scClientId,
                 onValueChange = { v -> vm.updateSettings { it.copy(scClientId = v.trim()) } },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                label = { Text("client_id (необязательно)") },
+                shape = RoundedCornerShape(24.dp),
+                colors = pillFieldColors(),
+                label = { Text("client_id") },
             )
         }
-
-        Panel(Modifier.fillMaxWidth()) {
-            SectionTitle("О приложении")
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Поиск и воспроизведение SoundCloud работают через неофициальный доступ. Он может " +
-                    "нарушать правила сервиса и перестать работать, если SoundCloud изменит сайт. " +
-                    "Используй для личного прослушивания.",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.6f),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(LocalBottomInset.current))
     }
 
     when (colorTarget) {

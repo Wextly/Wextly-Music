@@ -4,9 +4,9 @@ import android.content.Context
 
 /** Оформление и настройки интерфейса. Цвета хранятся как ARGB-числа. */
 data class AppSettings(
-    val accent: Int = 0xFF7C5CFF.toInt(),
+    val accent: Int = 0xFFFFFFFF.toInt(),
     val bgType: String = "color",          // color | image
-    val bgColor: Int = 0xFF14142B.toInt(),
+    val bgColor: Int = 0xFF0A0A0A.toInt(),
     val bgImageUri: String? = null,
     val panelOpacity: Float = 0.9f,
     val buttonOpacity: Float = 0.08f,
@@ -24,6 +24,15 @@ class SettingsStore(context: Context) {
 
     fun load(): AppSettings {
         val d = AppSettings()
+        // Новый вид приложения: один раз сбрасываем фон и акцент на чёрный и белый
+        if (prefs.getInt("uiVersion", 0) < 3) {
+            prefs.edit()
+                .putInt("accent", d.accent)
+                .putInt("bgColor", d.bgColor)
+                .putString("bgType", "color")
+                .putInt("uiVersion", 3)
+                .apply()
+        }
         return AppSettings(
             accent = prefs.getInt("accent", d.accent),
             bgType = prefs.getString("bgType", d.bgType) ?: d.bgType,

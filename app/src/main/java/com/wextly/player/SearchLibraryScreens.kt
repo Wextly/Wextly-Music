@@ -2,11 +2,19 @@ package com.wextly.player
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,17 +36,12 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Sort
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,30 +61,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+
+private val Gray = Color(0xFF9A9A9F)
 
 @Composable
 fun SearchScreen(vm: PlayerViewModel, onPlayed: () -> Unit) {
     val state by vm.search.collectAsState()
     val library by vm.library.collectAsState()
     val ui by vm.ui.collectAsState()
+    val inset = LocalBottomInset.current
     var query by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf<MenuTarget?>(null) }
     var savePicker by remember { mutableStateOf(false) }
     var saveNew by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 16.dp)) {
         Text("Поиск", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                colors = pillFieldColors(),
                 placeholder = { Text("Название или ссылка SoundCloud") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { vm.search(query) }),
@@ -92,16 +99,17 @@ fun SearchScreen(vm: PlayerViewModel, onPlayed: () -> Unit) {
                 size = 52.dp, accent = true,
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
 
         when (val s = state) {
             SearchState.Idle -> Text(
-                "Введи название трека или исполнителя либо вставь ссылку на трек или плейлист SoundCloud.",
-                color = Color.White.copy(alpha = 0.65f),
+                "Введи название или вставь ссылку на трек или плейлист SoundCloud.",
+                color = Gray,
             )
             SearchState.Loading -> {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text("Ищу…", color = Color.White.copy(alpha = 0.65f))
+                Spacer(Modifier.height(6.dp))
+                Text("Ищу…", color = Gray)
             }
             is SearchState.Failed -> Text(s.message, color = Color(0xFFFF6B6B))
             is SearchState.Done -> {
@@ -110,10 +118,7 @@ fun SearchScreen(vm: PlayerViewModel, onPlayed: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        "Найдено: ${s.results.size}",
-                        color = Color.White.copy(alpha = 0.65f),
-                    )
+                    Text("Найдено: ${s.results.size}", color = Gray)
                     if (s.results.size > 1) {
                         GhostButton(
                             "Всё в плейлист", { savePicker = true },
@@ -122,7 +127,10 @@ fun SearchScreen(vm: PlayerViewModel, onPlayed: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = inset),
+                ) {
                     itemsIndexed(s.results, key = { _, t -> t.id }) { index, track ->
                         TrackRow(
                             track = track,
@@ -133,6 +141,7 @@ fun SearchScreen(vm: PlayerViewModel, onPlayed: () -> Unit) {
                                 onPlayed()
                             },
                             onMore = { menu = MenuTarget(track) },
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
@@ -171,56 +180,60 @@ fun SearchScreen(vm: PlayerViewModel, onPlayed: () -> Unit) {
     TrackMenuHost(vm, menu) { menu = null }
 }
 
-private fun listIcon(id: String): ImageVector = when (id) {
-    LIST_ALL -> Icons.Filled.LibraryMusic
-    LIST_FAV -> Icons.Filled.Favorite
-    LIST_RECENT -> Icons.Filled.History
-    LIST_TOP -> Icons.Filled.TrendingUp
-    else -> Icons.Filled.QueueMusic
-}
-
 @Composable
-private fun ListCard(name: String, count: Int, icon: ImageVector, onClick: () -> Unit) {
+private fun ListCard(
+    name: String,
+    count: Int,
+    cover: Track?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val style = LocalStyle.current
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.White.copy(alpha = (style.buttonAlpha * 0.9f + 0.02f).coerceAtMost(0.25f)))
-            .clickable(onClick = onClick)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0xFF1C1C1E).copy(alpha = style.panelAlpha))
+            .bounceClick(onClick)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(style.accent.copy(alpha = 0.5f)),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, contentDescription = null, tint = Color.White)
-        }
-        Spacer(Modifier.width(12.dp))
+        HalftoneCover(
+            artPath = cover?.artPath,
+            artUrl = cover?.artUrl,
+            modifier = Modifier
+                .size(58.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF0F0F10)),
+            cols = 16,
+            fallback = style.accent,
+        )
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                "Треков: $count",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.65f),
+                name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            Text("Треков: $count", style = MaterialTheme.typography.bodySmall, color = Gray)
         }
-        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.5f))
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.4f))
     }
 }
 
 @Composable
-fun LibraryScreen(vm: PlayerViewModel, onPlayed: () -> Unit) {
+fun LibraryScreen(
+    vm: PlayerViewModel,
+    openList: String?,
+    onOpenList: (String?) -> Unit,
+    onPlayed: () -> Unit,
+) {
     val library by vm.library.collectAsState()
     val settings by vm.settings.collectAsState()
     val ui by vm.ui.collectAsState()
+    val inset = LocalBottomInset.current
 
-    var openList by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf<MenuTarget?>(null) }
     var showNew by remember { mutableStateOf(false) }
@@ -232,144 +245,180 @@ fun LibraryScreen(vm: PlayerViewModel, onPlayed: () -> Unit) {
     }
 
     // Плейлист могли удалить: тогда возвращаемся к списку
-    val current = openList?.takeIf { id -> isSpecialList(id) || library.playlists.any { it.id == id } }
-    val listName = if (current != null) library.listName(current) else ""
-    val source = current ?: LIST_ALL
-    val ordered = library.tracksFor(source).let {
-        if (source == LIST_RECENT || source == LIST_TOP) it else sortTracks(it, settings.sortMode)
-    }
-    val tracks = filterTracks(ordered, query)
-    val searching = current == null && query.isNotBlank()
+    val currentList = openList?.takeIf { id -> isSpecialList(id) || library.playlists.any { it.id == id } }
+    val currentName = if (currentList != null) library.listName(currentList) else ""
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        if (current == null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Библиотека",
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                GhostIconButton(
-                    Icons.Filled.Add, "Новый плейлист", { showNew = true },
-                    size = 44.dp, iconSize = 22.dp, accent = true,
-                )
+    AnimatedContent(
+        targetState = currentList,
+        transitionSpec = {
+            if (targetState != null) {
+                (fadeIn(tween(280)) + slideInHorizontally(tween(320)) { it / 6 }) togetherWith
+                    (fadeOut(tween(200)) + slideOutHorizontally(tween(320)) { -it / 6 })
+            } else {
+                (fadeIn(tween(280)) + slideInHorizontally(tween(320)) { -it / 6 }) togetherWith
+                    (fadeOut(tween(200)) + slideOutHorizontally(tween(320)) { it / 6 })
             }
-            Spacer(Modifier.height(8.dp))
-            GhostButton(
-                "Добавить файлы", { picker.launch(arrayOf("audio/*")) },
-                icon = Icons.Filled.FolderOpen,
-            )
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { openList = null; query = "" }) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Назад")
-                }
-                Text(
-                    listName,
-                    style = MaterialTheme.typography.headlineSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (!isSpecialList(current)) {
-                    IconButton(onClick = { showRename = true }) {
-                        Icon(Icons.Filled.Edit, contentDescription = "Переименовать")
-                    }
-                    IconButton(onClick = { showDelete = true }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Удалить плейлист")
-                    }
-                }
-            }
-            Text(
-                "Треков: ${library.tracksFor(current).size}",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.65f),
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                GhostButton(
-                    "Играть",
-                    {
-                        vm.playTracks(tracks, 0, listName)
-                        onPlayed()
-                    },
-                    icon = Icons.Filled.PlayArrow,
-                    enabled = tracks.isNotEmpty(),
-                )
-                GhostButton(
-                    "Перемешать",
-                    {
-                        vm.playTracks(tracks.shuffled(), 0, listName)
-                        onPlayed()
-                    },
-                    icon = Icons.Filled.Shuffle,
-                    enabled = tracks.isNotEmpty(),
-                )
-                if (current != LIST_RECENT && current != LIST_TOP) {
-                    GhostButton(
-                        sortLabel(settings.sortMode).replaceFirstChar { it.uppercase() },
-                        { vm.updateSettings { it.copy(sortMode = nextSortMode(it.sortMode)) } },
-                        icon = Icons.Filled.Sort,
+        },
+        label = "library",
+    ) { current ->
+        val listName = if (current != null) library.listName(current) else ""
+        val source = current ?: LIST_ALL
+        val ordered = library.tracksFor(source).let {
+            if (source == LIST_RECENT || source == LIST_TOP) it else sortTracks(it, settings.sortMode)
+        }
+        val tracks = filterTracks(ordered, query)
+        val searching = current == null && query.isNotBlank()
+
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 16.dp)) {
+            if (current == null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Библиотека",
+                        style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    GhostIconButton(
+                        Icons.Filled.Add, "Новый плейлист", { showNew = true },
+                        size = 44.dp, iconSize = 22.dp, accent = true,
                     )
                 }
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = { Text("Поиск в библиотеке") },
-        )
-        Spacer(Modifier.height(8.dp))
-
-        if (current == null && !searching) {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(SPECIAL_LISTS, key = { it.first }) { (id, name) ->
-                    ListCard(name, library.tracksFor(id).size, listIcon(id)) { openList = id }
+                Spacer(Modifier.height(8.dp))
+                GhostButton(
+                    "Добавить файлы", { picker.launch(arrayOf("audio/*")) },
+                    icon = Icons.Filled.FolderOpen,
+                )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = {
+                        onOpenList(null)
+                        query = ""
+                    }) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = "Назад")
+                    }
+                    Text(
+                        listName,
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (!isSpecialList(current)) {
+                        IconButton(onClick = { showRename = true }) {
+                            Icon(Icons.Filled.Edit, contentDescription = "Переименовать")
+                        }
+                        IconButton(onClick = { showDelete = true }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Удалить плейлист")
+                        }
+                    }
                 }
-                items(library.playlists, key = { it.id }) { playlist ->
-                    ListCard(
-                        playlist.name,
-                        library.tracksFor(playlist.id).size,
-                        listIcon(playlist.id),
-                    ) { openList = playlist.id }
-                }
-                if (library.playlists.isEmpty()) {
-                    item {
-                        Text(
-                            "Создай плейлист кнопкой «+», а треки добавляй через меню ⋮ у любого трека.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.55f),
+                Text(
+                    "Треков: ${library.tracksFor(current).size}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Gray,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    GhostButton(
+                        "Играть",
+                        {
+                            vm.playTracks(tracks, 0, listName)
+                            onPlayed()
+                        },
+                        icon = Icons.Filled.PlayArrow,
+                        enabled = tracks.isNotEmpty(),
+                    )
+                    GhostButton(
+                        "Перемешать",
+                        {
+                            vm.playTracks(tracks.shuffled(), 0, listName)
+                            onPlayed()
+                        },
+                        icon = Icons.Filled.Shuffle,
+                        enabled = tracks.isNotEmpty(),
+                    )
+                    if (current != LIST_RECENT && current != LIST_TOP) {
+                        GhostButton(
+                            sortLabel(settings.sortMode).replaceFirstChar { it.uppercase() },
+                            { vm.updateSettings { it.copy(sortMode = nextSortMode(it.sortMode)) } },
+                            icon = Icons.Filled.Sort,
                         )
                     }
                 }
             }
-        } else {
-            if (tracks.isEmpty()) {
-                Text(
-                    if (query.isNotBlank()) "Ничего не найдено." else "Здесь пока пусто.",
-                    color = Color.White.copy(alpha = 0.65f),
-                )
-            }
-            val queueName = if (searching) "Поиск: $query" else listName
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
-                    TrackRow(
-                        track = track,
-                        isFavorite = track.id in library.favorites,
-                        isCurrent = track.id == ui.mediaId,
-                        onClick = {
-                            vm.playTracks(tracks, index, queueName)
-                            onPlayed()
-                        },
-                        onMore = { menu = MenuTarget(track, source) },
+
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                colors = pillFieldColors(),
+                placeholder = { Text("Поиск в библиотеке") },
+            )
+            Spacer(Modifier.height(10.dp))
+
+            if (current == null && !searching) {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = inset),
+                ) {
+                    items(SPECIAL_LISTS, key = { it.first }) { (id, name) ->
+                        val list = library.tracksFor(id)
+                        ListCard(
+                            name, list.size,
+                            list.firstOrNull { it.artPath != null || it.artUrl != null } ?: list.firstOrNull(),
+                            { onOpenList(id) },
+                            Modifier.animateItem(),
+                        )
+                    }
+                    items(library.playlists, key = { it.id }) { playlist ->
+                        val list = library.tracksFor(playlist.id)
+                        ListCard(
+                            playlist.name, list.size,
+                            list.firstOrNull { it.artPath != null || it.artUrl != null } ?: list.firstOrNull(),
+                            { onOpenList(playlist.id) },
+                            Modifier.animateItem(),
+                        )
+                    }
+                    if (library.playlists.isEmpty()) {
+                        item {
+                            Text(
+                                "Создай плейлист кнопкой «+», а треки добавляй через меню ⋮ у любого трека.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Gray,
+                            )
+                        }
+                    }
+                }
+            } else {
+                if (tracks.isEmpty()) {
+                    Text(
+                        if (query.isNotBlank()) "Ничего не найдено." else "Здесь пока пусто.",
+                        color = Gray,
                     )
+                }
+                val queueName = if (searching) "Поиск: $query" else listName
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = inset),
+                ) {
+                    itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
+                        TrackRow(
+                            track = track,
+                            isFavorite = track.id in library.favorites,
+                            isCurrent = track.id == ui.mediaId,
+                            onClick = {
+                                vm.playTracks(tracks, index, queueName)
+                                onPlayed()
+                            },
+                            onMore = { menu = MenuTarget(track, source) },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
                 }
             }
         }
@@ -389,27 +438,27 @@ fun LibraryScreen(vm: PlayerViewModel, onPlayed: () -> Unit) {
             onCancel = { showNew = false },
         )
     }
-    if (showRename && current != null) {
+    if (showRename && currentList != null) {
         NameDialog(
             title = "Переименовать плейлист",
-            initial = listName,
+            initial = currentName,
             confirm = "Сохранить",
             onOk = {
-                vm.renamePlaylist(current, it)
+                vm.renamePlaylist(currentList, it)
                 showRename = false
             },
             onCancel = { showRename = false },
         )
     }
-    if (showDelete && current != null) {
+    if (showDelete && currentList != null) {
         AlertDialog(
             onDismissRequest = { showDelete = false },
             title = { Text("Удалить плейлист?") },
-            text = { Text("«$listName» будет удалён. Сами треки останутся в библиотеке.") },
+            text = { Text("«$currentName» будет удалён. Сами треки останутся в библиотеке.") },
             confirmButton = {
                 TextButton(onClick = {
-                    vm.deletePlaylist(current)
-                    openList = null
+                    vm.deletePlaylist(currentList)
+                    onOpenList(null)
                     showDelete = false
                 }) { Text("Удалить") }
             },

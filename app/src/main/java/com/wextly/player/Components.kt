@@ -1,6 +1,16 @@
 package com.wextly.player
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -31,11 +41,13 @@ import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.QueuePlayNext
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -47,15 +59,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -85,13 +102,13 @@ val PALETTE = listOf(
 )
 
 val BACKGROUND_COLORS = listOf(
-    Color(0xFF14142B), Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF2A1740),
+    Color(0xFF0A0A0A), Color(0xFF14142B), Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF2A1740),
     Color(0xFF3B1620), Color(0xFF0E3B30), Color(0xFF1C1917), Color(0xFF000000),
     Color(0xFF312E81), Color(0xFF134E4A), Color(0xFF4A044E), Color(0xFF7F1D1D),
 )
 
 val ACCENT_COLORS = listOf(
-    Color(0xFF7C5CFF), Color(0xFF2DA8FF), Color(0xFF22C58B), Color(0xFFFF8A3D),
+    Color(0xFFFFFFFF), Color(0xFF7C5CFF), Color(0xFF2DA8FF), Color(0xFF22C58B), Color(0xFFFF8A3D),
     Color(0xFFFF4D8D), Color(0xFFE5C100), Color(0xFFEF4444), Color(0xFF14B8A6),
     Color(0xFFA855F7), Color(0xFF84CC16), Color(0xFF06B6D4), Color(0xFFF472B6),
 )
@@ -100,6 +117,77 @@ fun darken(color: Color, factor: Float = 0.35f): Color =
     Color(color.red * factor, color.green * factor, color.blue * factor, 1f)
 
 fun hexOf(color: Color): String = "#%06X".format(0xFFFFFF and color.toArgb())
+
+/** Отступ снизу под плавающие плашки (мини-плеер и нижнее меню). */
+val LocalBottomInset = compositionLocalOf { 100.dp }
+
+/** Нажатие с лёгкой «пружинкой»: элемент чуть уменьшается, пока его держат. */
+fun Modifier.bounceClick(onClick: () -> Unit): Modifier = composed {
+    val latestClick by rememberUpdatedState(onClick) // всегда вызываем свежую версию действия
+    var pressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 500f),
+        label = "press",
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .pointerInput(Unit) {
+            detectTapGestures(
+                onPress = {
+                    pressed = true
+                    tryAwaitRelease()
+                    pressed = false
+                },
+                onTap = { latestClick() },
+            )
+        }
+}
+
+/** Большая круглая кнопка «играть / пауза» цвета акцента. */
+@Composable
+fun PlayButton(
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 80.dp,
+) {
+    val accent = LocalStyle.current.accent
+    val content = if (accent.luminance() > 0.5f) Color.Black else Color.White
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(accent)
+            .bounceClick(onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(
+            targetState = isPlaying,
+            transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
+            label = "playIcon",
+        ) { playing ->
+            Icon(
+                if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription = if (playing) "Пауза" else "Играть",
+                tint = content,
+                modifier = Modifier.size(size * 0.5f),
+            )
+        }
+    }
+}
+
+/** Скруглённое поле ввода тёмно-серого цвета. */
+@Composable
+fun pillFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = Color(0xFF1C1C1E),
+    unfocusedContainerColor = Color(0xFF1C1C1E),
+    focusedBorderColor = LocalStyle.current.accent.copy(alpha = 0.6f),
+    unfocusedBorderColor = Color.Transparent,
+)
 
 /** Полупрозрачная панель. Прозрачность задаёт пользователь в настройках. */
 @Composable
@@ -113,7 +201,8 @@ fun Panel(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(corner))
-            .background(Color.Black.copy(alpha = style.panelAlpha))
+            .background(Color(0xFF1C1C1E).copy(alpha = style.panelAlpha))
+            .animateContentSize()
             .padding(padding),
         content = content,
     )
@@ -431,15 +520,16 @@ fun TrackRow(
     isCurrent: Boolean,
     onClick: () -> Unit,
     onMore: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val style = LocalStyle.current
     val fill = if (isCurrent) {
-        style.accent.copy(alpha = 0.35f)
+        style.accent.copy(alpha = 0.22f)
     } else {
         Color.White.copy(alpha = (style.buttonAlpha * 0.9f + 0.02f).coerceAtMost(0.25f))
     }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(fill)

@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
@@ -25,6 +28,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Pause
@@ -59,13 +63,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import kotlinx.coroutines.delay
 
 @Composable
-fun PlayerScreen(vm: PlayerViewModel) {
+fun PlayerScreen(vm: PlayerViewModel, onClose: () -> Unit) {
     val ui by vm.ui.collectAsState()
     val settings by vm.settings.collectAsState()
     val library by vm.library.collectAsState()
@@ -81,91 +86,118 @@ fun PlayerScreen(vm: PlayerViewModel) {
     val sleepLeft = sleep.secondsLeft
     val speedText = if (ui.speed % 1f == 0f) "${ui.speed.toInt()}×" else "${ui.speed}×"
     val vizColor = if (settings.vizColor != 0) Color(settings.vizColor) else style.accent
+    val gray = Color.White.copy(alpha = 0.6f)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) {
+                Icon(
+                    Icons.Filled.KeyboardArrowDown,
+                    contentDescription = "Свернуть",
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+            Text(
+                queueLabel(ui),
+                style = MaterialTheme.typography.labelLarge,
+                color = gray,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { showQueue = true }) {
+                Icon(Icons.Filled.QueueMusic, contentDescription = "Очередь")
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
         TrackArt(
             artPath = ui.artPath,
             artUrl = ui.artUrl,
-            modifier = Modifier.size(280.dp),
-            corner = 32.dp,
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+            corner = 28.dp,
             iconSize = 96.dp,
         )
 
         if (settings.vizEnabled) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             EqualizerView(playing = ui.isPlaying, style = settings.vizStyle, color = vizColor)
         }
 
-        Spacer(Modifier.height(10.dp))
-        Panel(Modifier.fillMaxWidth(), corner = 24.dp, padding = 18.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        ui.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        if (ui.isLoading) "Загрузка…" else ui.artist,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.7f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                IconButton(
-                    onClick = { if (mediaId != null) vm.toggleFavorite(mediaId) },
-                    enabled = mediaId != null,
-                ) {
-                    Icon(
-                        if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = "Избранное",
-                        tint = if (isFavorite) Color(0xFFFF5D7A) else Color.White,
-                    )
-                }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    ui.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    if (ui.isLoading) "Загрузка…" else ui.artist,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = gray,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-
-            ProgressSection(
-                vm = vm,
-                durationMs = ui.durationMs,
-                showRemaining = settings.showRemaining,
-                onToggleRemaining = {
-                    vm.updateSettings { it.copy(showRemaining = !it.showRemaining) }
-                },
-            )
-
-            Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
+            IconButton(
+                onClick = { if (mediaId != null) vm.toggleFavorite(mediaId) },
+                enabled = mediaId != null,
             ) {
-                GhostIconButton(
-                    Icons.Filled.Shuffle, "Перемешать", { vm.toggleShuffle() },
-                    size = 46.dp, iconSize = 22.dp,
-                    tint = if (ui.shuffle) style.accent else Color.White.copy(alpha = 0.55f),
+                Icon(
+                    if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = "Избранное",
+                    tint = if (isFavorite) Color(0xFFFF5D7A) else Color.White,
+                    modifier = Modifier.size(28.dp),
                 )
-                GhostIconButton(Icons.Filled.SkipPrevious, "Назад", { vm.previous() }, iconSize = 28.dp)
-                GhostIconButton(
-                    if (ui.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    if (ui.isPlaying) "Пауза" else "Играть",
-                    { vm.togglePlay() },
-                    size = 76.dp, iconSize = 40.dp, accent = true,
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        ProgressSection(
+            vm = vm,
+            durationMs = ui.durationMs,
+            showRemaining = settings.showRemaining,
+            onToggleRemaining = {
+                vm.updateSettings { it.copy(showRemaining = !it.showRemaining) }
+            },
+        )
+
+        Spacer(Modifier.height(8.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = { vm.toggleShuffle() }) {
+                Icon(
+                    Icons.Filled.Shuffle,
+                    contentDescription = "Перемешать",
+                    tint = if (ui.shuffle) style.accent else Color.White.copy(alpha = 0.5f),
                 )
-                GhostIconButton(Icons.Filled.SkipNext, "Далее", { vm.next() }, iconSize = 28.dp)
-                GhostIconButton(
+            }
+            IconButton(onClick = { vm.previous() }) {
+                Icon(Icons.Filled.SkipPrevious, contentDescription = "Назад", modifier = Modifier.size(40.dp))
+            }
+            PlayButton(isPlaying = ui.isPlaying, onClick = { vm.togglePlay() }, size = 84.dp)
+            IconButton(onClick = { vm.next() }) {
+                Icon(Icons.Filled.SkipNext, contentDescription = "Далее", modifier = Modifier.size(40.dp))
+            }
+            IconButton(onClick = { vm.cycleRepeat() }) {
+                Icon(
                     if (ui.repeatMode == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
-                    "Повтор", { vm.cycleRepeat() },
-                    size = 46.dp, iconSize = 22.dp,
+                    contentDescription = "Повтор",
                     tint = if (ui.repeatMode == Player.REPEAT_MODE_OFF) {
-                        Color.White.copy(alpha = 0.55f)
+                        Color.White.copy(alpha = 0.5f)
                     } else {
                         style.accent
                     },
@@ -173,10 +205,10 @@ fun PlayerScreen(vm: PlayerViewModel) {
             }
         }
 
-        Spacer(Modifier.height(10.dp))
-        Panel(Modifier.fillMaxWidth(), corner = 20.dp, padding = 14.dp) {
+        Spacer(Modifier.height(16.dp))
+        Panel(Modifier.fillMaxWidth(), corner = 22.dp, padding = 14.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = Color.White.copy(alpha = 0.7f))
+                Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = gray)
                 Slider(
                     value = ui.volume,
                     onValueChange = { vm.setVolume(it) },
@@ -197,41 +229,32 @@ fun PlayerScreen(vm: PlayerViewModel) {
                 Text(
                     "Сон через ${formatSleep(sleepLeft)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = gray,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             } else if (sleep.endOfTrack) {
                 Text(
                     "Сон: в конце трека",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = gray,
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
         }
 
         if (ui.hasMedia) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Panel(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-                    .clickable { vm.next() },
-                corner = 20.dp,
+                Modifier.fillMaxWidth().bounceClick { vm.next() },
+                corner = 22.dp,
                 padding = 14.dp,
             ) {
                 Text(
-                    "${queueLabel(ui)} · трек ${ui.index + 1} из ${ui.count}",
+                    "Трек ${ui.index + 1} из ${ui.count}",
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White.copy(alpha = 0.5f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    "Далее",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = style.accent,
-                )
+                Text("Далее", style = MaterialTheme.typography.labelMedium, color = style.accent)
                 Text(
                     ui.nextTitle ?: "Дальше ничего не играет",
                     maxLines = 1,
@@ -242,14 +265,14 @@ fun PlayerScreen(vm: PlayerViewModel) {
                     Text(
                         nextArtist,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.6f),
+                        color = gray,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.navigationBarsPadding().height(28.dp))
     }
 
     if (showQueue) QueueDialog(vm, ui) { showQueue = false }
