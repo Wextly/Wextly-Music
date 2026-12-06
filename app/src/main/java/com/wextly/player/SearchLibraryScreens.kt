@@ -218,7 +218,7 @@ private fun ListCard(
             )
             Text("Треков: $count", style = MaterialTheme.typography.bodySmall, color = Gray)
         }
-        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.4f))
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = LocalStyle.current.text.copy(alpha = 0.4f))
     }
 }
 

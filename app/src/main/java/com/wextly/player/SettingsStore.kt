@@ -17,6 +17,9 @@ data class AppSettings(
     val showRemaining: Boolean = false,
     val sortMode: String = "added",
     val scClientId: String = "",         // ключ SoundCloud, введённый вручную
+    val textColor: Int = 0xFFFFFFFF.toInt(),
+    val waveMood: String = "any",
+    val waveNovelty: Float = 0.4f,         // 0 = только знакомое, 1 = только новое
 )
 
 class SettingsStore(context: Context) {
@@ -47,6 +50,9 @@ class SettingsStore(context: Context) {
             showRemaining = prefs.getBoolean("showRemaining", d.showRemaining),
             sortMode = prefs.getString("sortMode", d.sortMode) ?: d.sortMode,
             scClientId = prefs.getString("scClientId", "") ?: "",
+            textColor = prefs.getInt("textColor", d.textColor),
+            waveMood = prefs.getString("waveMood", d.waveMood) ?: d.waveMood,
+            waveNovelty = prefs.getFloat("waveNovelty", d.waveNovelty).coerceIn(0f, 1f),
         )
     }
 
@@ -65,6 +71,9 @@ class SettingsStore(context: Context) {
             .putBoolean("showRemaining", s.showRemaining)
             .putString("sortMode", s.sortMode)
             .putString("scClientId", s.scClientId)
+            .putInt("textColor", s.textColor)
+            .putString("waveMood", s.waveMood)
+            .putFloat("waveNovelty", s.waveNovelty)
             .apply()
     }
 }

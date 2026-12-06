@@ -54,8 +54,8 @@ private fun LabeledSlider(
     onChange: (Float) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
-        Text(valueText, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = LocalStyle.current.text.copy(alpha = 0.7f))
+        Text(valueText, style = MaterialTheme.typography.bodySmall, color = LocalStyle.current.text.copy(alpha = 0.7f))
     }
     Slider(value = value, onValueChange = onChange, valueRange = range, colors = accentSliderColors())
 }
@@ -188,7 +188,7 @@ fun SettingsScreen(vm: PlayerViewModel, updates: UpdateViewModel) {
         Panel(Modifier.fillMaxWidth()) {
             SectionTitle("Оформление")
             Spacer(Modifier.height(8.dp))
-            Text("Акцентный цвет", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
+            Text("Акцентный цвет", style = MaterialTheme.typography.bodySmall, color = LocalStyle.current.text.copy(alpha = 0.7f))
             Spacer(Modifier.height(6.dp))
             SwatchRow(ACCENT_COLORS) { c -> vm.updateSettings { it.copy(accent = c.toArgb()) } }
             Spacer(Modifier.height(8.dp))
@@ -197,6 +197,19 @@ fun SettingsScreen(vm: PlayerViewModel, updates: UpdateViewModel) {
                 {
                     backupColor = settings.accent
                     colorTarget = "accent"
+                },
+                icon = Icons.Filled.Palette,
+            )
+            Spacer(Modifier.height(14.dp))
+            Text("Цвет текста", style = MaterialTheme.typography.bodySmall, color = LocalStyle.current.text.copy(alpha = 0.7f))
+            Spacer(Modifier.height(6.dp))
+            SwatchRow(TEXT_COLORS) { c -> vm.updateSettings { it.copy(textColor = c.toArgb()) } }
+            Spacer(Modifier.height(8.dp))
+            GhostButton(
+                "Свой цвет текста…",
+                {
+                    backupColor = settings.textColor
+                    colorTarget = "text"
                 },
                 icon = Icons.Filled.Palette,
             )
@@ -224,6 +237,7 @@ fun SettingsScreen(vm: PlayerViewModel, updates: UpdateViewModel) {
                     vm.updateSettings {
                         it.copy(
                             accent = d.accent,
+                            textColor = d.textColor,
                             panelOpacity = d.panelOpacity,
                             buttonOpacity = d.buttonOpacity,
                             cornerDp = d.cornerDp,
@@ -339,6 +353,19 @@ fun SettingsScreen(vm: PlayerViewModel, updates: UpdateViewModel) {
             },
             onCancel = {
                 vm.updateSettings { it.copy(accent = backupColor) }
+                colorTarget = null
+            },
+        )
+        "text" -> ColorPickerDialog(
+            title = "Цвет текста",
+            initial = Color(settings.textColor),
+            onLive = { c -> vm.updateSettings { it.copy(textColor = c.toArgb()) } },
+            onApply = { c ->
+                vm.updateSettings { it.copy(textColor = c.toArgb()) }
+                colorTarget = null
+            },
+            onCancel = {
+                vm.updateSettings { it.copy(textColor = backupColor) }
                 colorTarget = null
             },
         )

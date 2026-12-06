@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
@@ -118,7 +119,10 @@ fun WextlyApp(vm: PlayerViewModel, updates: UpdateViewModel) {
     // Цвета меняются плавно, а не скачком
     val accent by animateColorAsState(Color(settings.accent), tween(300), label = "accent")
     val background by animateColorAsState(Color(settings.bgColor), tween(300), label = "background")
-    val style = Style(accent, settings.panelOpacity, settings.buttonOpacity, settings.cornerDp.dp)
+    val textColor by animateColorAsState(Color(settings.textColor), tween(300), label = "text")
+    val style = Style(
+        accent, settings.panelOpacity, settings.buttonOpacity, settings.cornerDp.dp, textColor,
+    )
     val hasUpdate = updateState is UpdateState.Available || updateState is UpdateState.ReadyToInstall
 
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -162,14 +166,15 @@ fun WextlyApp(vm: PlayerViewModel, updates: UpdateViewModel) {
     CompositionLocalProvider(
         LocalStyle provides style,
         LocalBottomInset provides bottomInset,
+        LocalContentColor provides textColor,
     ) {
         MaterialTheme(
             colorScheme = darkColorScheme(
                 primary = accent,
                 background = background,
                 surface = Color(0xFF1C1C1E),
-                onBackground = Color.White,
-                onSurface = Color.White,
+                onBackground = textColor,
+                onSurface = textColor,
             ),
             typography = AppTypography,
         ) {
@@ -309,7 +314,7 @@ private fun NavItem(
         tween(250),
         label = "navFill",
     )
-    val tint by animateColorAsState(if (selected) Color.White else Gray, tween(250), label = "navTint")
+    val tint by animateColorAsState(if (selected) LocalStyle.current.text else Gray, tween(250), label = "navTint")
     val scale by animateFloatAsState(
         if (selected) 1.08f else 1f,
         spring(dampingRatio = Spring.DampingRatioMediumBouncy),
@@ -372,7 +377,7 @@ private fun MiniPill(
             Text(
                 ui.artist,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.65f),
+                color = LocalStyle.current.text.copy(alpha = 0.65f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -381,7 +386,7 @@ private fun MiniPill(
             Icon(
                 if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                 contentDescription = "Избранное",
-                tint = if (isFavorite) Color(0xFFFF5D7A) else Color.White,
+                tint = if (isFavorite) Color(0xFFFF5D7A) else LocalStyle.current.text,
             )
         }
         IconButton(onClick = onToggle) {

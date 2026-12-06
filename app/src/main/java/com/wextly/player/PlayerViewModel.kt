@@ -28,6 +28,7 @@ import java.io.File
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.UUID
+import kotlin.random.Random
 
 /** Строка очереди воспроизведения. */
 data class QueueEntry(
@@ -79,6 +80,26 @@ sealed interface LyricsState {
 
 val SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
 
+/** Настроения «Моей волны»: ключ, подпись. */
+val WAVE_MOODS = listOf(
+    "any" to "Любое",
+    "energetic" to "Бодрое",
+    "calm" to "Спокойное",
+    "sad" to "Грустное",
+    "party" to "Вечеринка",
+    "focus" to "Фокус",
+    "night" to "Ночное",
+)
+
+private val MOOD_QUERIES = mapOf(
+    "energetic" to "upbeat energetic",
+    "calm" to "chill ambient calm",
+    "sad" to "sad slow emotional",
+    "party" to "party dance club",
+    "focus" to "lofi focus study",
+    "night" to "night drive synthwave",
+)
+
 class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     private val libraryStore = LibraryStore(app)
@@ -104,6 +125,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val events: SharedFlow<String> = _events
+
+    private val _wave = MutableStateFlow(false)
+    val waveActive: StateFlow<Boolean> = _wave
+    private var waveRefilling = false
+    private var waveCooldownUntil = 0L
 
     private var controller: MediaController? = null
     private val sessionTracks = HashMap<String, Track>()
@@ -202,6 +228,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             speed = c.playbackParameters.speed,
             queue = queue,
         )
+        if (_wave.value && c.mediaItemCount > 0 && c.mediaItemCount - c.currentMediaItemIndex <= 3) {
+            refillWave()
+        }
     }
 
     private fun say(message: String) {
@@ -258,6 +287,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Запускает список треков как очередь, начиная с выбранного. */
     fun playTracks(list: List<Track>, startIndex: Int, name: String = "") {
+        _wave.value = false
+        startQueue(list, startIndex, name)
+    }
+
+    private fun startQueue(list: List<Track>, startIndex: Int, name: String) {
         if (list.isEmpty()) return
         queueName = name
         list.forEach { sessionTracks[it.id] = it }
@@ -320,6 +354,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearQueue() {
+        _wave.value = false
         controller?.let {
             it.stop()
             it.clearMediaItems()
@@ -354,6 +389,115 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             .setMediaMetadata(meta)
         if (t.uri.contains("proto=hls")) builder.setMimeType(MimeTypes.APPLICATION_M3U8)
         return builder.build()
+    }
+
+    // ---------- «Моя волна» ----------
+
+    /** Запускает бесконечный поток по вкусам: знакомое из библиотеки плюс похожее из SoundCloud. */
+    fun startWave() {
+        viewModelScope.launch {
+            say("Собираю волну…")
+            val first = withContext(Dispatchers.IO) { nextWaveBatch(6) }
+            if (first.isEmpty()) {
+                say("Не получилось собрать волну: добавь музыку или проверь интернет")
+                return@launch
+            }
+            startQueue(first, 0, "Моя волна")
+            _wave.value = true
+        }
+    }
+
+    fun stopWave() {
+        _wave.value = false
+    }
+
+    /** «Не нравится»: трек больше не появится в волне, и сразу играет следующий. */
+    fun dislikeCurrent() {
+        val id = _ui.value.mediaId ?: return
+        updateLibrary { it.copy(disliked = it.disliked + id, favorites = it.favorites - id) }
+        say("Больше не покажем")
+        val c = controller ?: return
+        if (c.hasNextMediaItem()) c.seekToNext() else refillWave()
+    }
+
+    private fun refillWave() {
+        if (waveRefilling || System.currentTimeMillis() < waveCooldownUntil) return
+        waveRefilling = true
+        viewModelScope.launch {
+            try {
+                val batch = withContext(Dispatchers.IO) { nextWaveBatch(8) }
+                if (batch.isEmpty()) {
+                    waveCooldownUntil = System.currentTimeMillis() + 15_000
+                } else if (_wave.value) {
+                    batch.forEach { sessionTracks[it.id] = it }
+                    val items = withContext(Dispatchers.Default) { batch.map { buildItem(it) } }
+                    controller?.let { c ->
+                        c.addMediaItems(items)
+                        // Старые треки из очереди убираем, чтобы она не росла бесконечно
+                        if (c.currentMediaItemIndex > 20) c.removeMediaItems(0, c.currentMediaItemIndex - 10)
+                    }
+                }
+            } finally {
+                waveRefilling = false
+            }
+        }
+    }
+
+    /** Подбирает следующие треки волны (блокирующий вызов: запускать не на главном потоке). */
+    private fun nextWaveBatch(count: Int): List<Track> {
+        val lib = _library.value
+        val settings = _settings.value
+        val exclude = HashSet<String>()
+        exclude.addAll(lib.disliked)
+        lib.last.entries.sortedByDescending { it.value }.take(25).forEach { exclude.add(it.key) }
+        _ui.value.queue.forEach { exclude.add(it.id) }
+
+        val result = LinkedHashMap<String, Track>()
+        var attempts = 0
+        while (result.size < count && attempts < 3) {
+            attempts++
+            val useLibrary = lib.tracks.isNotEmpty() && Random.nextFloat() >= settings.waveNovelty
+            val batch = if (useLibrary) {
+                libraryPicks(lib, exclude, count)
+            } else {
+                discoveryPicks(lib, settings, count)
+            }
+            batch.filter { it.id !in exclude && !result.containsKey(it.id) }
+                .forEach { result[it.id] = it }
+        }
+        if (result.isEmpty()) {
+            // Из сети ничего не пришло: берём знакомое, даже если оно недавно играло
+            libraryPicks(lib, lib.disliked, count).forEach { result[it.id] = it }
+        }
+        return result.values.take(count)
+    }
+
+    private fun libraryPicks(lib: LibraryData, exclude: Set<String>, count: Int): List<Track> =
+        lib.tracks
+            .filter { it.id !in exclude }
+            .sortedByDescending { (if (it.id in lib.favorites) 2.0 else 1.0) * Random.nextDouble() }
+            .take(count)
+
+    private fun discoveryPicks(lib: LibraryData, settings: AppSettings, count: Int): List<Track> {
+        return try {
+            val query = MOOD_QUERIES[settings.waveMood]
+            if (query != null && Random.nextFloat() < 0.7f) {
+                SoundCloudApi.search(query, 25, Random.nextInt(0, 60)).shuffled().take(count)
+            } else {
+                val current = _ui.value.mediaId?.let { findTrack(it) }
+                val seeds = (lib.tracksFor(LIST_FAV) + lib.tracksFor(LIST_RECENT) + listOfNotNull(current))
+                    .shuffled()
+                val seed = seeds.firstOrNull() ?: return emptyList()
+                val found = if (seed.source == SOURCE_SC) {
+                    SoundCloudApi.related(seed.id, 20)
+                } else {
+                    SoundCloudApi.search("${seed.artist} ${seed.title}", 20)
+                }
+                found.filter { it.id != seed.id }.shuffled().take(count)
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
     }
 
     // ---------- таймер сна ----------

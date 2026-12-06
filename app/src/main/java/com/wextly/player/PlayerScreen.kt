@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
@@ -75,6 +76,7 @@ fun PlayerScreen(vm: PlayerViewModel, onClose: () -> Unit) {
     val settings by vm.settings.collectAsState()
     val library by vm.library.collectAsState()
     val sleep by vm.sleep.collectAsState()
+    val waveOn by vm.waveActive.collectAsState()
     val style = LocalStyle.current
 
     var showQueue by remember { mutableStateOf(false) }
@@ -86,7 +88,7 @@ fun PlayerScreen(vm: PlayerViewModel, onClose: () -> Unit) {
     val sleepLeft = sleep.secondsLeft
     val speedText = if (ui.speed % 1f == 0f) "${ui.speed.toInt()}×" else "${ui.speed}×"
     val vizColor = if (settings.vizColor != 0) Color(settings.vizColor) else style.accent
-    val gray = Color.White.copy(alpha = 0.6f)
+    val gray = style.text.copy(alpha = 0.6f)
 
     Column(
         modifier = Modifier
@@ -149,6 +151,16 @@ fun PlayerScreen(vm: PlayerViewModel, onClose: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (waveOn) {
+                IconButton(onClick = { vm.dislikeCurrent() }) {
+                    Icon(
+                        Icons.Filled.ThumbDown,
+                        contentDescription = "Не нравится",
+                        tint = gray,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
             IconButton(
                 onClick = { if (mediaId != null) vm.toggleFavorite(mediaId) },
                 enabled = mediaId != null,
@@ -156,7 +168,7 @@ fun PlayerScreen(vm: PlayerViewModel, onClose: () -> Unit) {
                 Icon(
                     if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                     contentDescription = "Избранное",
-                    tint = if (isFavorite) Color(0xFFFF5D7A) else Color.White,
+                    tint = if (isFavorite) Color(0xFFFF5D7A) else LocalStyle.current.text,
                     modifier = Modifier.size(28.dp),
                 )
             }
@@ -182,7 +194,7 @@ fun PlayerScreen(vm: PlayerViewModel, onClose: () -> Unit) {
                 Icon(
                     Icons.Filled.Shuffle,
                     contentDescription = "Перемешать",
-                    tint = if (ui.shuffle) style.accent else Color.White.copy(alpha = 0.5f),
+                    tint = if (ui.shuffle) style.accent else LocalStyle.current.text.copy(alpha = 0.5f),
                 )
             }
             IconButton(onClick = { vm.previous() }) {
@@ -197,7 +209,7 @@ fun PlayerScreen(vm: PlayerViewModel, onClose: () -> Unit) {
                     if (ui.repeatMode == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
                     contentDescription = "Повтор",
                     tint = if (ui.repeatMode == Player.REPEAT_MODE_OFF) {
-                        Color.White.copy(alpha = 0.5f)
+                        style.text.copy(alpha = 0.5f)
                     } else {
                         style.accent
                     },
@@ -252,7 +264,7 @@ fun PlayerScreen(vm: PlayerViewModel, onClose: () -> Unit) {
                 Text(
                     "Трек ${ui.index + 1} из ${ui.count}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.5f),
+                    color = LocalStyle.current.text.copy(alpha = 0.5f),
                 )
                 Text("Далее", style = MaterialTheme.typography.labelMedium, color = style.accent)
                 Text(
@@ -325,7 +337,7 @@ private fun ProgressSection(
         Text(
             formatTime(elapsed),
             style = MaterialTheme.typography.bodySmall,
-            color = Color.White.copy(alpha = 0.7f),
+            color = LocalStyle.current.text.copy(alpha = 0.7f),
         )
         Text(
             when {
@@ -334,7 +346,7 @@ private fun ProgressSection(
                 else -> formatTime(durationMs)
             },
             style = MaterialTheme.typography.bodySmall,
-            color = Color.White.copy(alpha = 0.7f),
+            color = LocalStyle.current.text.copy(alpha = 0.7f),
             modifier = Modifier.clickable(onClick = onToggleRemaining).padding(start = 8.dp),
         )
     }

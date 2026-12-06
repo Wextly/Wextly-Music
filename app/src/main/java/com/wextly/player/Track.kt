@@ -31,4 +31,5 @@ data class LibraryData(
     val favorites: Set<String> = emptySet(),
     val plays: Map<String, Int> = emptyMap(),
     val last: Map<String, Long> = emptyMap(),
+    val disliked: Set<String> = emptySet(),   // эти треки «Моя волна» больше не предлагает
 )

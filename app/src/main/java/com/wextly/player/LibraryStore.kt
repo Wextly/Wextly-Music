@@ -68,6 +68,7 @@ class LibraryStore(private val context: Context) {
             .put("favorites", JSONArray(data.favorites.toList()))
             .put("plays", plays)
             .put("last", last)
+            .put("disliked", JSONArray(data.disliked.toList()))
     }
 
     private fun parseData(root: JSONObject): LibraryData {
@@ -91,6 +92,9 @@ class LibraryStore(private val context: Context) {
             favorites = (0 until fav.length()).map { fav.getString(it) }.toSet(),
             plays = readIntMap(root.optJSONObject("plays")),
             last = readLongMap(root.optJSONObject("last")),
+            disliked = root.optJSONArray("disliked")?.let { arr ->
+                (0 until arr.length()).map { arr.getString(it) }.toSet()
+            } ?: emptySet(),
         )
     }
 

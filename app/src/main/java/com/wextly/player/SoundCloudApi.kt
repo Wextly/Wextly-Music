@@ -178,9 +178,9 @@ object SoundCloudApi {
 
     // ---------- операции ----------
 
-    fun search(query: String, limit: Int = 20): List<Track> = withClient { cid ->
+    fun search(query: String, limit: Int = 20, offset: Int = 0): List<Track> = withClient { cid ->
         val json = JSONObject(
-            httpGet("$API/search/tracks?q=${enc(query)}&client_id=$cid&limit=$limit&offset=0")
+            httpGet("$API/search/tracks?q=${enc(query)}&client_id=$cid&limit=$limit&offset=$offset")
         )
         tracksFromCollection(json.optJSONArray("collection"))
     }

@@ -86,6 +86,7 @@ data class Style(
     val panelAlpha: Float,
     val buttonAlpha: Float,
     val corner: Dp,
+    val text: Color = Color.White,
 )
 
 val LocalStyle = compositionLocalOf {
@@ -99,6 +100,11 @@ val PALETTE = listOf(
     Color(0xFFFF4D8D), Color(0xFFE5C100), Color(0xFFEF4444), Color(0xFF14B8A6),
     Color(0xFFA855F7), Color(0xFFF97316), Color(0xFF84CC16), Color(0xFF06B6D4),
     Color(0xFFEC4899), Color(0xFFFFFFFF), Color(0xFF94A3B8), Color(0xFFFDE68A),
+)
+
+val TEXT_COLORS = listOf(
+    Color(0xFFFFFFFF), Color(0xFFF2F2F7), Color(0xFFFFE9D6), Color(0xFFFFD6E7),
+    Color(0xFFD6EBFF), Color(0xFFD6FFE3), Color(0xFFFFF3B0), Color(0xFF000000),
 )
 
 val BACKGROUND_COLORS = listOf(
@@ -156,7 +162,7 @@ fun PlayButton(
     size: Dp = 80.dp,
 ) {
     val accent = LocalStyle.current.accent
-    val content = if (accent.luminance() > 0.5f) Color.Black else Color.White
+    val content = if (accent.luminance() > 0.5f) Color.Black else LocalStyle.current.text
     Box(
         modifier = modifier
             .size(size)
@@ -220,8 +226,8 @@ fun GhostButton(
 ) {
     val style = LocalStyle.current
     val shape = RoundedCornerShape(style.corner)
-    val base = if (accent) style.accent else Color.White
-    val edge = if (accent) style.accent.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.3f)
+    val base = if (accent) style.accent else LocalStyle.current.text
+    val edge = if (accent) style.accent.copy(alpha = 0.65f) else LocalStyle.current.text.copy(alpha = 0.3f)
     Row(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.4f)
@@ -234,9 +240,9 @@ fun GhostButton(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = LocalStyle.current.text)
         }
-        Text(text, color = Color.White, style = MaterialTheme.typography.labelLarge)
+        Text(text, color = LocalStyle.current.text, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -250,13 +256,14 @@ fun GhostIconButton(
     size: Dp = 52.dp,
     iconSize: Dp = 26.dp,
     accent: Boolean = false,
-    tint: Color = Color.White,
+    tint: Color = Color.Unspecified,
 ) {
     val style = LocalStyle.current
+    val iconTint = if (tint == Color.Unspecified) style.text else tint
     val radius = if (style.corner < size / 2) style.corner else size / 2
     val shape = RoundedCornerShape(radius)
-    val base = if (accent) style.accent else Color.White
-    val edge = if (accent) style.accent.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.3f)
+    val base = if (accent) style.accent else LocalStyle.current.text
+    val edge = if (accent) style.accent.copy(alpha = 0.65f) else LocalStyle.current.text.copy(alpha = 0.3f)
     Box(
         modifier = modifier
             .size(size)
@@ -266,7 +273,7 @@ fun GhostIconButton(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(iconSize))
+        Icon(icon, contentDescription = description, tint = iconTint, modifier = Modifier.size(iconSize))
     }
 }
 
@@ -298,7 +305,7 @@ fun TrackArt(
             Icon(
                 Icons.Filled.MusicNote,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.7f),
+                tint = LocalStyle.current.text.copy(alpha = 0.7f),
                 modifier = Modifier.size(iconSize),
             )
         }
@@ -560,13 +567,13 @@ fun TrackRow(
             Text(
                 track.artist + extra,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.65f),
+                color = LocalStyle.current.text.copy(alpha = 0.65f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
         IconButton(onClick = onMore) {
-            Icon(Icons.Filled.MoreVert, contentDescription = "Действия", tint = Color.White.copy(alpha = 0.7f))
+            Icon(Icons.Filled.MoreVert, contentDescription = "Действия", tint = LocalStyle.current.text.copy(alpha = 0.7f))
         }
     }
 }

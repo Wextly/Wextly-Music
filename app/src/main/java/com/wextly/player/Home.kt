@@ -1,6 +1,7 @@
 package com.wextly.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -88,6 +90,8 @@ fun HomeScreen(
 ) {
     val library by vm.library.collectAsState()
     val ui by vm.ui.collectAsState()
+    val settings by vm.settings.collectAsState()
+    val waveOn by vm.waveActive.collectAsState()
     val inset = LocalBottomInset.current
     val style = LocalStyle.current
 
@@ -148,7 +152,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxHeight()
                     .aspectRatio(1.15f),
-                color = Color.White,
+                color = LocalStyle.current.text,
             )
         }
 
@@ -164,23 +168,58 @@ fun HomeScreen(
                     style = MaterialTheme.typography.headlineLarge,
                 )
                 Spacer(Modifier.height(6.dp))
-                Text("Мой вкус", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Gray)
+                Text("Моя волна", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Gray)
             }
             Spacer(Modifier.width(12.dp))
             PlayButton(
-                isPlaying = ui.isPlaying && ui.queueName == "Для вас",
+                isPlaying = waveOn && ui.isPlaying,
                 onClick = {
-                    when {
-                        ui.queueName == "Для вас" && ui.hasMedia -> vm.togglePlay()
-                        mix.isNotEmpty() -> vm.playTracks(mix.shuffled(), 0, "Для вас")
-                        else -> onGoLibrary()
-                    }
+                    if (waveOn && ui.hasMedia) vm.togglePlay() else vm.startWave()
                 },
                 size = 92.dp,
             )
         }
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(18.dp))
+        // Настроение волны
+        Row(
+            Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            WAVE_MOODS.forEach { (key, label) ->
+                GhostButton(
+                    label,
+                    {
+                        vm.updateSettings { it.copy(waveMood = key) }
+                        if (waveOn) vm.startWave()
+                    },
+                    accent = settings.waveMood == key,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        // Знакомое или новое
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Знакомое", fontSize = 14.sp, color = Gray)
+            Slider(
+                value = settings.waveNovelty,
+                onValueChange = { v -> vm.updateSettings { it.copy(waveNovelty = v) } },
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 8.dp),
+                colors = accentSliderColors(),
+            )
+            Text("Новое", fontSize = 14.sp, color = Gray)
+        }
+
+        Spacer(Modifier.height(20.dp))
 
         if (cards.isEmpty()) {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
