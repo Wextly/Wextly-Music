@@ -1,9 +1,33 @@
 package com.wextly.player
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,9 +88,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import kotlinx.coroutines.delay
 
@@ -78,6 +104,7 @@ fun PlayerScreen(vm: PlayerViewModel, onClose: () -> Unit) {
     val sleep by vm.sleep.collectAsState()
     val waveOn by vm.waveActive.collectAsState()
     val style = LocalStyle.current
+    val scope = rememberCoroutineScope()
 
     var showQueue by remember { mutableStateOf(false) }
     var showSleep by remember { mutableStateOf(false) }
@@ -90,47 +117,103 @@ fun PlayerScreen(vm: PlayerViewModel, onClose: () -> Unit) {
     val vizColor = if (settings.vizColor != 0) Color(settings.vizColor) else style.accent
     val gray = style.text.copy(alpha = 0.6f)
 
+    // Закрытие свайпом вниз: экран следует за пальцем и либо уезжает, либо пружинно возвращается
+    val dragOffset = remember { Animatable(0f) }
+    val dismissDrag = Modifier.pointerInput(Unit) {
+        detectVerticalDragGestures(
+            onDragEnd = {
+                if (dragOffset.value > 260f) {
+                    onClose()
+                } else {
+                    scope.launch { dragOffset.animateTo(0f, spring(dampingRatio = 0.75f)) }
+                }
+            },
+            onDragCancel = { scope.launch { dragOffset.animateTo(0f) } },
+        ) { change, delta ->
+            change.consume()
+            scope.launch { dragOffset.snapTo((dragOffset.value + delta).coerceAtLeast(0f)) }
+        }
+    }
+    // Обложка «дышит»: на паузе чуть уменьшается
+    val coverScale by animateFloatAsState(
+        if (ui.isPlaying) 1f else 0.9f,
+        spring(dampingRatio = 0.7f, stiffness = 260f),
+        label = "coverScale",
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .offset { IntOffset(0, dragOffset.value.roundToInt()) }
+            .graphicsLayer { alpha = 1f - (dragOffset.value / 1400f).coerceIn(0f, 0.5f) }
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) {
-                Icon(
-                    Icons.Filled.KeyboardArrowDown,
-                    contentDescription = "Свернуть",
-                    modifier = Modifier.size(34.dp),
-                )
-            }
-            Text(
-                queueLabel(ui),
-                style = MaterialTheme.typography.labelLarge,
-                color = gray,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+        Column(
+            Modifier.fillMaxWidth().then(dismissDrag),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(6.dp))
+            Box(
+                Modifier
+                    .size(width = 40.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(style.text.copy(alpha = 0.25f))
             )
-            IconButton(onClick = { showQueue = true }) {
-                Icon(Icons.Filled.QueueMusic, contentDescription = "Очередь")
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) {
+                    Icon(
+                        Icons.Filled.KeyboardArrowDown,
+                        contentDescription = "Свернуть",
+                        modifier = Modifier.size(34.dp),
+                    )
+                }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("ИГРАЕТ ИЗ", fontSize = 11.sp, color = gray, fontWeight = FontWeight.Bold)
+                    Text(
+                        queueLabel(ui),
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IconButton(onClick = { showQueue = true }) {
+                    Icon(Icons.Filled.QueueMusic, contentDescription = "Очередь")
+                }
             }
         }
 
-        Spacer(Modifier.height(8.dp))
-        TrackArt(
-            artPath = ui.artPath,
-            artUrl = ui.artUrl,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-            corner = 28.dp,
-            iconSize = 96.dp,
-        )
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .graphicsLayer {
+                    scaleX = coverScale
+                    scaleY = coverScale
+                }
+                .shadow(
+                    elevation = 36.dp,
+                    shape = RoundedCornerShape(32.dp),
+                    ambientColor = style.accent,
+                    spotColor = style.accent,
+                )
+                .then(dismissDrag),
+        ) {
+            TrackArt(
+                artPath = ui.artPath,
+                artUrl = ui.artUrl,
+                modifier = Modifier.fillMaxSize(),
+                corner = 32.dp,
+                iconSize = 96.dp,
+            )
+        }
 
         if (settings.vizEnabled) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             EqualizerView(playing = ui.isPlaying, style = settings.vizStyle, color = vizColor)
         }
 
@@ -165,16 +248,25 @@ fun PlayerScreen(vm: PlayerViewModel, onClose: () -> Unit) {
                 onClick = { if (mediaId != null) vm.toggleFavorite(mediaId) },
                 enabled = mediaId != null,
             ) {
-                Icon(
-                    if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = "Избранное",
-                    tint = if (isFavorite) Color(0xFFFF5D7A) else LocalStyle.current.text,
-                    modifier = Modifier.size(28.dp),
-                )
+                AnimatedContent(
+                    targetState = isFavorite,
+                    transitionSpec = {
+                        (scaleIn(spring(dampingRatio = 0.4f, stiffness = 500f)) + fadeIn(tween(120))) togetherWith
+                            (scaleOut(tween(120)) + fadeOut(tween(120)))
+                    },
+                    label = "heart",
+                ) { fav ->
+                    Icon(
+                        if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = "Избранное",
+                        tint = if (fav) Color(0xFFFF5D7A) else style.text,
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         ProgressSection(
             vm = vm,
             durationMs = ui.durationMs,
@@ -184,7 +276,7 @@ fun PlayerScreen(vm: PlayerViewModel, onClose: () -> Unit) {
             },
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -194,15 +286,15 @@ fun PlayerScreen(vm: PlayerViewModel, onClose: () -> Unit) {
                 Icon(
                     Icons.Filled.Shuffle,
                     contentDescription = "Перемешать",
-                    tint = if (ui.shuffle) style.accent else LocalStyle.current.text.copy(alpha = 0.5f),
+                    tint = if (ui.shuffle) style.accent else style.text.copy(alpha = 0.5f),
                 )
             }
             IconButton(onClick = { vm.previous() }) {
-                Icon(Icons.Filled.SkipPrevious, contentDescription = "Назад", modifier = Modifier.size(40.dp))
+                Icon(Icons.Filled.SkipPrevious, contentDescription = "Назад", modifier = Modifier.size(42.dp))
             }
-            PlayButton(isPlaying = ui.isPlaying, onClick = { vm.togglePlay() }, size = 84.dp)
+            PlayButton(isPlaying = ui.isPlaying, onClick = { vm.togglePlay() }, size = 88.dp)
             IconButton(onClick = { vm.next() }) {
-                Icon(Icons.Filled.SkipNext, contentDescription = "Далее", modifier = Modifier.size(40.dp))
+                Icon(Icons.Filled.SkipNext, contentDescription = "Далее", modifier = Modifier.size(42.dp))
             }
             IconButton(onClick = { vm.cycleRepeat() }) {
                 Icon(
@@ -217,58 +309,58 @@ fun PlayerScreen(vm: PlayerViewModel, onClose: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(16.dp))
-        Panel(Modifier.fillMaxWidth(), corner = 22.dp, padding = 14.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = gray)
-                Slider(
-                    value = ui.volume,
-                    onValueChange = { vm.setVolume(it) },
-                    modifier = Modifier.weight(1f).padding(start = 8.dp),
-                    colors = accentSliderColors(),
-                )
-            }
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                GhostButton("Очередь", { showQueue = true }, icon = Icons.Filled.QueueMusic)
-                GhostButton(speedText, { vm.cycleSpeed() }, icon = Icons.Filled.Speed)
-                GhostButton("Сон", { showSleep = true }, icon = Icons.Filled.Timer)
-                GhostButton("Текст", { showLyrics = true }, icon = Icons.Filled.Notes, enabled = ui.hasMedia)
-            }
-            if (sleepLeft != null) {
-                Text(
-                    "Сон через ${formatSleep(sleepLeft)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = gray,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            } else if (sleep.endOfTrack) {
-                Text(
-                    "Сон: в конце трека",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = gray,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
+        Spacer(Modifier.height(18.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = gray)
+            Slider(
+                value = ui.volume,
+                onValueChange = { vm.setVolume(it) },
+                modifier = Modifier.weight(1f).padding(start = 8.dp),
+                colors = accentSliderColors(),
+            )
+        }
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            GhostButton("Очередь", { showQueue = true }, icon = Icons.Filled.QueueMusic)
+            GhostButton(speedText, { vm.cycleSpeed() }, icon = Icons.Filled.Speed)
+            GhostButton("Сон", { showSleep = true }, icon = Icons.Filled.Timer)
+            GhostButton("Текст", { showLyrics = true }, icon = Icons.Filled.Notes, enabled = ui.hasMedia)
+        }
+        if (sleepLeft != null) {
+            Text(
+                "Сон через ${formatSleep(sleepLeft)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = gray,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        } else if (sleep.endOfTrack) {
+            Text(
+                "Сон: в конце трека",
+                style = MaterialTheme.typography.bodySmall,
+                color = gray,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
 
         if (ui.hasMedia) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             Panel(
                 Modifier.fillMaxWidth().bounceClick { vm.next() },
-                corner = 22.dp,
+                corner = 24.dp,
                 padding = 14.dp,
             ) {
                 Text(
-                    "Трек ${ui.index + 1} из ${ui.count}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LocalStyle.current.text.copy(alpha = 0.5f),
+                    "ДАЛЕЕ · ${ui.index + 1} из ${ui.count}",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = style.accent,
                 )
-                Text("Далее", style = MaterialTheme.typography.labelMedium, color = style.accent)
+                Spacer(Modifier.height(2.dp))
                 Text(
                     ui.nextTitle ?: "Дальше ничего не играет",
+                    style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -301,7 +393,7 @@ fun accentSliderColors() = SliderDefaults.colors(
     inactiveTrackColor = Color.White.copy(alpha = 0.2f),
 )
 
-/** Ползунок перемотки с временем. Положение опрашивается только здесь, чтобы не перерисовывать весь экран. */
+/** Перемотка с временем. Положение опрашивается только здесь, чтобы не перерисовывать весь экран. */
 @Composable
 private fun ProgressSection(
     vm: PlayerViewModel,
@@ -320,24 +412,32 @@ private fun ProgressSection(
     }
 
     val total = durationMs.coerceAtLeast(1L)
-    val shown = drag ?: (position.toFloat() / total).coerceIn(0f, 1f)
-    val elapsed = (shown * total).toLong()
+    val target = drag ?: (position.toFloat() / total).coerceIn(0f, 1f)
+    // Пока тянем бегунок, он следует за пальцем сразу, в остальное время едет плавно
+    val shown by animateFloatAsState(
+        target,
+        if (drag == null) tween(260, easing = LinearEasing) else snap(),
+        label = "seek",
+    )
+    val elapsed = (target * total).toLong()
 
-    Slider(
-        value = shown,
-        onValueChange = { drag = it },
-        onValueChangeFinished = {
+    SeekBar(
+        fraction = shown,
+        onChange = { drag = it },
+        onFinished = {
             val d = drag
-            if (d != null) vm.seekTo((d * total).toLong())
+            if (d != null) {
+                vm.seekTo((d * total).toLong())
+                position = (d * total).toLong()
+            }
             drag = null
         },
-        colors = accentSliderColors(),
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(
             formatTime(elapsed),
             style = MaterialTheme.typography.bodySmall,
-            color = LocalStyle.current.text.copy(alpha = 0.7f),
+            color = LocalStyle.current.text.copy(alpha = 0.65f),
         )
         Text(
             when {
@@ -346,7 +446,7 @@ private fun ProgressSection(
                 else -> formatTime(durationMs)
             },
             style = MaterialTheme.typography.bodySmall,
-            color = LocalStyle.current.text.copy(alpha = 0.7f),
+            color = LocalStyle.current.text.copy(alpha = 0.65f),
             modifier = Modifier.clickable(onClick = onToggleRemaining).padding(start = 8.dp),
         )
     }

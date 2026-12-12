@@ -200,6 +200,14 @@ fun SettingsScreen(vm: PlayerViewModel, updates: UpdateViewModel) {
                 },
                 icon = Icons.Filled.Palette,
             )
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Цвет с обложки трека", modifier = Modifier.weight(1f))
+                Switch(
+                    checked = settings.dynamicAccent,
+                    onCheckedChange = { on -> vm.updateSettings { it.copy(dynamicAccent = on) } },
+                )
+            }
             Spacer(Modifier.height(14.dp))
             Text("Цвет текста", style = MaterialTheme.typography.bodySmall, color = LocalStyle.current.text.copy(alpha = 0.7f))
             Spacer(Modifier.height(6.dp))

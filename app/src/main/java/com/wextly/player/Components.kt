@@ -189,8 +189,8 @@ fun PlayButton(
 /** Скруглённое поле ввода тёмно-серого цвета. */
 @Composable
 fun pillFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = Color(0xFF1C1C1E),
-    unfocusedContainerColor = Color(0xFF1C1C1E),
+    focusedContainerColor = Color(0xFF16161D),
+    unfocusedContainerColor = Color(0xFF16161D),
     focusedBorderColor = LocalStyle.current.accent.copy(alpha = 0.6f),
     unfocusedBorderColor = Color.Transparent,
 )
@@ -199,7 +199,7 @@ fun pillFieldColors() = OutlinedTextFieldDefaults.colors(
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
-    corner: Dp = 20.dp,
+    corner: Dp = 24.dp,
     padding: Dp = 14.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -207,7 +207,8 @@ fun Panel(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(corner))
-            .background(Color(0xFF1C1C1E).copy(alpha = style.panelAlpha))
+            .background(Color(0xFF16161D).copy(alpha = style.panelAlpha))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(corner))
             .animateContentSize()
             .padding(padding),
         content = content,

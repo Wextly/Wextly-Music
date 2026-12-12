@@ -13,10 +13,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +26,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -60,10 +66,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 private val Gray = Color(0xFF9A9A9F)
 
@@ -90,6 +99,7 @@ fun SearchScreen(vm: PlayerViewModel, onPlayed: () -> Unit) {
                 shape = RoundedCornerShape(28.dp),
                 colors = pillFieldColors(),
                 placeholder = { Text("Название или ссылка SoundCloud") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = Gray) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { vm.search(query) }),
             )
@@ -106,10 +116,18 @@ fun SearchScreen(vm: PlayerViewModel, onPlayed: () -> Unit) {
                 "Введи название или вставь ссылку на трек или плейлист SoundCloud.",
                 color = Gray,
             )
-            SearchState.Loading -> {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-                Spacer(Modifier.height(6.dp))
-                Text("Ищу…", color = Gray)
+            SearchState.Loading -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                repeat(6) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ShimmerBox(Modifier.size(52.dp), 16.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            ShimmerBox(Modifier.fillMaxWidth(0.7f).height(14.dp), 7.dp)
+                            Spacer(Modifier.height(8.dp))
+                            ShimmerBox(Modifier.fillMaxWidth(0.4f).height(12.dp), 6.dp)
+                        }
+                    }
+                }
             }
             is SearchState.Failed -> Text(s.message, color = Color(0xFFFF6B6B))
             is SearchState.Done -> {
@@ -180,45 +198,50 @@ fun SearchScreen(vm: PlayerViewModel, onPlayed: () -> Unit) {
     TrackMenuHost(vm, menu) { menu = null }
 }
 
+/** Квадратная плитка списка: обложка и подпись на тёмном градиенте. */
 @Composable
-private fun ListCard(
+private fun ListTile(
     name: String,
     count: Int,
     cover: Track?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val style = LocalStyle.current
-    Row(
+    Box(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color(0xFF1C1C1E).copy(alpha = style.panelAlpha))
-            .bounceClick(onClick)
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(26.dp))
+            .bounceClick(onClick),
     ) {
-        HalftoneCover(
-            artPath = cover?.artPath,
-            artUrl = cover?.artUrl,
-            modifier = Modifier
-                .size(58.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF0F0F10)),
-            cols = 16,
-            fallback = style.accent,
+        TrackArt(cover?.artPath, cover?.artUrl, Modifier.fillMaxSize(), 26.dp, 48.dp)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.4f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.78f),
+                        )
+                    )
+                )
         )
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(14.dp),
+        ) {
             Text(
                 name,
-                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 17.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text("Треков: $count", style = MaterialTheme.typography.bodySmall, color = Gray)
+            Text("Треков: $count", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
         }
-        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = LocalStyle.current.text.copy(alpha = 0.4f))
     }
 }
 
@@ -362,22 +385,24 @@ fun LibraryScreen(
             Spacer(Modifier.height(10.dp))
 
             if (current == null && !searching) {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(bottom = inset),
                 ) {
-                    items(SPECIAL_LISTS, key = { it.first }) { (id, name) ->
+                    gridItems(SPECIAL_LISTS, key = { it.first }) { (id, name) ->
                         val list = library.tracksFor(id)
-                        ListCard(
+                        ListTile(
                             name, list.size,
                             list.firstOrNull { it.artPath != null || it.artUrl != null } ?: list.firstOrNull(),
                             { onOpenList(id) },
                             Modifier.animateItem(),
                         )
                     }
-                    items(library.playlists, key = { it.id }) { playlist ->
+                    gridItems(library.playlists, key = { it.id }) { playlist ->
                         val list = library.tracksFor(playlist.id)
-                        ListCard(
+                        ListTile(
                             playlist.name, list.size,
                             list.firstOrNull { it.artPath != null || it.artUrl != null } ?: list.firstOrNull(),
                             { onOpenList(playlist.id) },
@@ -385,7 +410,7 @@ fun LibraryScreen(
                         )
                     }
                     if (library.playlists.isEmpty()) {
-                        item {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(
                                 "Создай плейлист кнопкой «+», а треки добавляй через меню ⋮ у любого трека.",
                                 style = MaterialTheme.typography.bodySmall,
